@@ -777,6 +777,14 @@ namespace OnboardLite
                 if (p.Blank) tags.Children.Add(Pill(Lang.T("空"), "Muted", "Surface2"));
                 row.Children.Add(tags);
                 list.Children.Add(row);
+                var transfer = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(48, 4, 0, 6) };
+                var export = new Button { Style = St("Mini"), Content = Lang.En ? "Export…" : "导出…" };
+                var import = new Button { Style = St("Mini"), Content = Lang.En ? "Import…" : "导入…" };
+                export.Click += (o, e) => TransferProfile(s, p, false);
+                import.Click += (o, e) => TransferProfile(s, p, true);
+                transfer.Children.Add(export);
+                transfer.Children.Add(import);
+                list.Children.Add(transfer);
             }
             var stack = new StackPanel();
             stack.Children.Add(Card(null, null, null, list));

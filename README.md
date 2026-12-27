@@ -4,6 +4,14 @@
 
 > **English:** A tiny (~200 KB) open-source alternative to Logitech's Onboard Memory Manager for Logitech G mice. It edits the mouse's onboard profiles (DPI stages, report rate, button mapping, lighting, profile names) over HID++ 2.0, with no G HUB or installer required. Windows 10/11, .NET Framework 4.8 (built in). The UI is available in Chinese and English.
 
+## 同型号鼠标之间复制配置 · 1.4.0
+
+在源鼠标的「配置管理」中点击对应槽位下的「导出」，保存当前编辑内容为 `.obl`。在另一只同型号鼠标的目标槽位点击「导入」，确认后检查设置，再点「保存到设备」。保存前可撤销。多个槽位请逐个复制。
+
+文件包含 DPI 档位、默认档和 Shift 档、回报率、按键映射（含 G-Shift 层）、配置名称及设备支持的板载灯光。目标槽位的启用状态、角度修正和其他字段保持原样。外部宏及无法识别的按键类型会跳过。只导入可信文件，保存前检查按键。
+
+**English** — Export a slot to an `.obl` file under Profiles. Import into a compatible slot on the same model, review bindings and save to the device. External macros are not transferred.
+
 ## 下载
 
 到 [Releases](../../releases) 下载最新的 `OnboardLite-vX.Y.Z.zip`，解压后直接运行 `OnboardLite.exe`。
