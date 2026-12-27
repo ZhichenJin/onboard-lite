@@ -21,19 +21,9 @@ namespace OnboardLite
             return d.LightFeature == 0x8071 ? 45 : d.LightFeature == 0x8070 ? 22 : 0;
         }
 
-        static void Validate(MouseDevice d, Profile p)
-        {
-            var stages = p.Dpis;
-            if (!d.RatesMs.Contains(p.RateMs) || stages.Count == 0 ||
-                stages.Any(v => d.Snap(v) != v) || p.DefaultIndex >= stages.Count ||
-                (p.ShiftIndex != 255 && p.ShiftIndex >= stages.Count) ||
-                !Enumerable.Range(0, Math.Min(d.ButtonCount, 16)).Any(i => p.GetButton(i).SequenceEqual(Actions.LeftClick)))
-                throw new InvalidDataException();
-        }
-
         public static byte[] Encode(MouseDevice d, Profile p)
         {
-            Validate(d, p);
+            ProfileValidator.Core(d, p);
             using (var stream = new MemoryStream())
             using (var w = new BinaryWriter(stream))
             {
@@ -59,16 +49,21 @@ namespace OnboardLite
                     throw new InvalidDataException();
                 var copy = new Profile { Raw = (byte[])target.Raw.Clone() };
                 r.Read(copy.Raw, 0, 13);
+                // A device may use zero or FFFF to terminate the table. Do not copy hidden entries.
+                var stages = copy.Dpis;
+                if (copy.DefaultIndex >= stages.Count || (copy.ShiftIndex != 255 && copy.ShiftIndex >= stages.Count))
+                    throw new InvalidDataException();
+                copy.SetDpis(stages);
                 for (int i = 0; i < 32; i++)
                 {
                     var b = r.ReadBytes(4);
                     if (i % 16 >= d.ButtonCount) continue;
-                    if (b[0] == 0x80 || b[0] == 0x90 || b.All(x => x == 255))
+                    if (ProfileValidator.Binding(b))
                         copy.SetButton(i, b);
                     else if (!copy.GetButton(i).SequenceEqual(b)) skipped = true;
                 }
                 r.Read(copy.Raw, 0xA0, 48 + Lights(d));
-                Validate(d, copy);
+                ProfileValidator.Changes(d, copy, target.Raw);
                 return copy.Raw;
             }
         }
@@ -104,7 +99,6 @@ namespace OnboardLite
                     MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK ||
                     session != cur || session.Busy || !session.Profiles.Contains(p)) return;
                 p.Raw = next;
-                session.Selected = session.Profiles.IndexOf(p);
                 RenderSection(false);
                 UpdateSaveBar();
                 Toast(Lang.En ? "Profile imported" : "配置已导入", false);

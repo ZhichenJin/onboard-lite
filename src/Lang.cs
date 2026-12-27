@@ -179,7 +179,6 @@ namespace OnboardLite
             { "板载模式（使用设备里保存的配置）", "Onboard mode (uses the profiles stored on the device)" },
             { "格式 ", "Format " }, { " 个配置槽 · 每扇区 ", " profile slots · " }, { " 字节", "-byte sectors" },
             { "打开文件夹", "Open folder" },
-            { "每次运行后第一次保存前，会自动备份设备里原来的配置", "Before the first save of each run, the device's original profiles are backed up automatically" },
             { "打不开备份文件夹：", "Cannot open the backup folder: " },
 
             // saving & toasts

@@ -117,6 +117,8 @@ namespace OnboardLite
             }
         }
 
+        public static bool KnownUsage(int usage) { return UsageNames.ContainsKey(usage); }
+
         public static int Usage(int vk)
         {
             int u;

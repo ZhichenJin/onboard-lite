@@ -17,6 +17,7 @@ namespace OnboardLite
         public int Sector;
         public byte[] Raw;    // working copy
         public byte[] Base;   // what "no changes" means: device contents, or factory data for a blank sector
+        public byte[] Factory; // read only from this device, never from imported files
         public bool Blank;    // sector held no valid profile
 
         public bool Dirty { get { return !Crc.SameBody(Raw, Base); } }
@@ -48,7 +49,22 @@ namespace OnboardLite
                 Raw[DpiAt + 2 * i + 1] = (byte)(v >> 8);
             }
             if (DefaultIndex >= values.Count) DefaultIndex = 0;
-            if (ShiftIndex >= values.Count) ShiftIndex = 0;
+            if (ShiftIndex != 255 && ShiftIndex >= values.Count) ShiftIndex = 0;
+        }
+
+        public void RemoveDpi(int index)
+        {
+            var stages = Dpis;
+            if (stages.Count <= 1) return;
+            stages.RemoveAt(index);
+            DefaultIndex = AfterRemoval(DefaultIndex, index);
+            if (ShiftIndex != 255) ShiftIndex = AfterRemoval(ShiftIndex, index);
+            SetDpis(stages);
+        }
+
+        static int AfterRemoval(int old, int removed)
+        {
+            return old == removed ? 0 : old > removed ? old - 1 : old;
         }
 
         public bool AngleSnapping

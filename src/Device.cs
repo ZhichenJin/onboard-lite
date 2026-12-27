@@ -94,7 +94,7 @@ namespace OnboardLite
     }
 
     // One Logitech device reachable over HID++ 2.0 that has the onboard profiles feature (0x8100).
-    sealed class MouseDevice : IDisposable
+    sealed class MouseDevice : IDisposable, ISaveDevice
     {
         public const ushort LogitechVid = 0x046D;
         const int RomBase = 0x100;
@@ -109,7 +109,6 @@ namespace OnboardLite
         public int LightFeature;   // 0 = no lighting, else 0x8070 or 0x8071
         byte f8100, fBattery;
         int batteryKind;
-        bool backedUp;
 
         // silent counts HID++ interfaces where nothing answered: a receiver whose mouse is asleep or off.
         public static List<Candidate> Discover(out int silent)
@@ -142,7 +141,7 @@ namespace OnboardLite
             catch { Io.Dispose(); throw; }
         }
 
-        public bool Editable { get { return Format >= 1 && Format <= 5; } }
+        public bool Editable { get { return Format >= 1 && Format <= 5 && SectorSize >= (LightFeature == 0x8071 ? 255 : LightFeature == 0x8070 ? 232 : 210); } }
 
         void Load()
         {
@@ -337,19 +336,6 @@ namespace OnboardLite
             Io.Call(f8100, 8);
             var back = ReadSector(sector);
             if (!back.SequenceEqual(data)) throw new IOException(Lang.T("写入后校验不一致（扇区 ") + sector + Lang.T("）"));
-        }
-
-        // Saves the sectors as they were on the device before this session's first write.
-        public string BackupOnce(IDictionary<int, byte[]> sectors)
-        {
-            if (backedUp) return null;
-            string safe = new string(Name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch).ToArray());
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "OnboardLite", "backups", safe + "-" + UnitId, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-            Directory.CreateDirectory(dir);
-            foreach (var kv in sectors) File.WriteAllBytes(Path.Combine(dir, "sector_" + kv.Key.ToString("X4") + ".bin"), kv.Value);
-            backedUp = true;
-            return dir;
         }
 
         public void Dispose() { Io.Dispose(); }

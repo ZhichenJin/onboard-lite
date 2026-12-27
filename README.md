@@ -4,7 +4,17 @@
 
 > **English:** A tiny (~200 KB) open-source alternative to Logitech's Onboard Memory Manager for Logitech G mice. It edits the mouse's onboard profiles (DPI stages, report rate, button mapping, lighting, profile names) over HID++ 2.0, with no G HUB or installer required. Windows 10/11, .NET Framework 4.8 (built in). The UI is available in Chinese and English.
 
-## 同型号鼠标之间复制配置 · 1.4.0
+## 1.4.1 · 保存与恢复
+
+- 性能、按键和灯光页选择的是编辑槽位。要立即切换鼠标实际使用的配置，请在「配置管理」点「使用」。保存时保留当前激活的配置，除非它已被停用。
+- 保存前检查所有待写入槽位，核对鼠标数据是否已被其他程序修改。断连时，提示哪些扇区已校验、结果未知或尚未写入。结果未知时，请重新连接并核对实际设置。
+- 在「设备信息 → 恢复备份」中，打开本机对应鼠标的日期文件夹，选择 `sector_0000.bin`。保留整套文件及原有目录结构，旧版备份也可读取。检查载入结果后再保存，保存前可撤销。
+- 恢复需要可识别的设备序列号。仅恢复支持的配置字段、角度修正和启用状态，空白停用槽保留原内容。宏和未知映射不会迁移。不支持的灯效、文件缺失或校验失败可能阻止载入。请只使用可信备份。
+- 运行 `test.cmd` 可离线测试导入、保存、断连、备份和页面布局，不需要连接鼠标。
+
+**English** — Select a slot to edit without activating it. Use **Profiles → Use** to activate it. Before each save the app checks for external changes and creates a backup. To stage a restore, select the dated backup’s `sector_0000.bin` under Device Info, review the settings, then save. Restore requires the same device ID and the original folder structure.
+
+## 同型号鼠标之间复制配置
 
 在源鼠标的「配置管理」中点击对应槽位下的「导出」，保存当前编辑内容为 `.obl`。在另一只同型号鼠标的目标槽位点击「导入」，确认后检查设置，再点「保存到设备」。保存前可撤销。多个槽位请逐个复制。
 
@@ -29,8 +39,8 @@
   - **性能**：DPI 最多 5 档，可以设默认档和 DPI Shift 档；滑杆按对数刻度移动，也可以直接输入数值。回报率只列出设备支持的档位。另有角度捕捉开关。
   - **按键**：可以映射为鼠标按键、DPI 或配置功能、媒体键、任意键盘组合键，或者禁用。
   - **灯光**：仅在有灯的设备上显示。可选关闭、常亮、呼吸、色彩循环四种效果，配有颜色、速度和亮度调节，并带实时动画预览。和 OMM 一样，每套配置只设一种灯效，作用于设备的所有灯区；用 0x8071 灯光协议的设备，省电时会自动改用一半亮度的同款灯效。
-  - **配置管理**：管理 5 个板载配置，可以改名、启用或停用、立即切换使用、恢复出厂设置。
-  - **设备信息**：连接方式、固件版本、序列号、电量、工作模式、板载内存格式，以及打开备份文件夹的入口。
+  - **配置管理**：管理设备提供的板载配置，可以改名、启用或停用、立即切换使用、恢复出厂设置。
+  - **设备信息**：连接方式、固件版本、序列号、电量、工作模式、板载内存格式，以及浏览和恢复备份的入口。
 - 修改后底部会出现保存栏，列出哪些配置还没保存。每台设备的修改相互独立。
 - **亮色 / 暗色主题**：右上角按钮切换，切换时整个界面约 0.4 秒平滑淡入淡出，不会突然一闪。第一次打开时跟随 Windows 设置，之后记住你的选择。
 - **中 / 英文**：右上角的"文 | ENG"开关一键切换，界面立即更新。第一次打开时跟随 Windows 的显示语言。主题和语言都保存在 `%AppData%\OnboardLite\settings.ini`。
@@ -39,7 +49,7 @@
 
 ## 安全措施
 
-- 每次会话第一次写入前，先把原来的扇区备份到 `%AppData%\OnboardLite\backups\<设备>-<序列号>\<时间>\`
+- 每次保存前，先把原来的扇区备份到 `%AppData%\OnboardLite\backups\<设备>-<序列号>\<时间>\`
 - 每个扇区写完都会读回来逐字节比对
 - 不写 ROM 区（扇区号 ≥ 0x100）
 - 每个配置里至少要有一个键保留为左键
@@ -48,7 +58,7 @@
 ## 已测试的设备
 
 - **Logitech G PRO X SUPERLIGHT**（配置格式 4），有线和 LIGHTSPEED 无线都测过：读取、保存、热插拔均已在实机上验证。
-- **灯光功能还没有在带灯的设备上实测过。** 数据格式是按 OMM 的实现做的，离线测试也都通过了，但如果你有带 RGB 的罗技 G 鼠标，欢迎反馈结果。程序在第一次保存前会自动备份原配置。
+- **灯光功能还没有在带灯的设备上实测过。** 数据格式是按 OMM 的实现做的，离线测试也都通过了，但如果你有带 RGB 的罗技 G 鼠标，欢迎反馈结果。程序在每次保存前会自动备份原配置。
 
 ## 免责声明
 

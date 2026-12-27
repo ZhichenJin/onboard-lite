@@ -12,10 +12,50 @@ namespace OnboardLite
         public bool Ok;
     }
 
+    interface ISaveDevice
+    {
+        int GetActiveSector();
+        byte[] ReadSector(int sector);
+        int GetMode();
+        int GetDpiIndex();
+        void WriteSector(int sector, byte[] data);
+        void SetActiveSector(int sector);
+    }
+
     sealed class SaveResult
     {
         public string BackupDir;
         public Exception Error;
+        public readonly List<int> Verified = new List<int>();
+        public readonly List<int> Pending = new List<int>();
+        public int InFlight = -1;
+
+        static string Label(int sector)
+        {
+            return sector == 0 ? (Lang.En ? "directory" : "配置目录") : "#" + sector;
+        }
+
+        public string Describe()
+        {
+            var lines = new List<string>();
+            lines.Add(Error.Message);
+            if (Verified.Count > 0) lines.Add((Lang.En ? "Verified: " : "已写入并校验：") + string.Join(", ", Verified.Select(Label)));
+            if (InFlight >= 0) lines.Add((Lang.En ? "Unconfirmed: " : "写入结果未知：") + Label(InFlight));
+            if (Pending.Count > 0) lines.Add((Lang.En ? "Not started: " : "未开始写入：") + string.Join(", ", Pending.Select(Label)));
+            if (BackupDir != null) lines.Add((Lang.En ? "Backup: " : "备份位置：") + BackupDir);
+            if (InFlight >= 0 || Verified.Count > 0)
+                lines.Add(Lang.En ? "Reconnect and check the device before retrying." : "请重新连接设备，核对实际配置后再重试。");
+            return string.Join(Environment.NewLine, lines);
+        }
+
+        public void Write(ISaveDevice io, int sector, byte[] data)
+        {
+            Pending.Remove(sector);
+            InFlight = sector;
+            io.WriteSector(sector, data);
+            Verified.Add(sector);
+            InFlight = -1;
+        }
     }
 
     // Everything the UI edits for one device. Device I/O methods run off the UI thread.
@@ -133,33 +173,62 @@ namespace OnboardLite
 
         // Writes changed sectors, then the directory, then reloads the profile to keep in use.
         // Updates Base for whatever reached the device, even when a later step fails.
-        public SaveResult Save()
+        public SaveResult Save() { return Save(Dev, BackupStore.For(Dev)); }
+
+        internal SaveResult Save(ISaveDevice io, BackupStore backups)
         {
             var result = new SaveResult();
             var jobs = Profiles.Where(p => p.Dirty || (p.Blank && Enabled(p)))
                 .Select(p => new KeyValuePair<Profile, byte[]>(p, (byte[])p.Raw.Clone())).ToList();
             var dirData = (byte[])Dir.Clone();
             bool writeDir = !Crc.SameBody(Dir, DirBase) || !Crc.Valid(DirBase);
-            var cur = Current;
-            var keep = cur != null && Enabled(cur) ? cur : Profiles.FirstOrDefault(Enabled);
+            result.Pending.AddRange(jobs.Select(j => j.Key.Sector));
+            if (writeDir) result.Pending.Add(0);
             try
             {
-                result.BackupDir = Dev.BackupOnce(Originals);
+                if (!Profiles.Any(Enabled) || Profiles.Select(p => p.Sector).Distinct().Count() != Profiles.Count)
+                    throw new InvalidDataException();
                 foreach (var job in jobs)
                 {
-                    Dev.WriteSector(job.Key.Sector, job.Value);
+                    var p = job.Key;
+                    var candidate = new Profile { Raw = job.Value };
+                    try
+                    {
+                        ProfileValidator.Changes(Dev, candidate, p.Base, p.Factory);
+                    }
+                    catch (InvalidDataException ex)
+                    {
+                        throw new InvalidDataException("#" + p.Sector + " · " + ex.Message, ex);
+                    }
+                }
+                // The editor selection is independent of the mouse's active profile.
+                int mode = io.GetMode();
+                int active = io.GetActiveSector();
+                var keep = Profiles.FirstOrDefault(p => p.Sector == active && Enabled(p)) ?? Profiles.First(Enabled);
+                // Reject stale edits after a reconnect, uncertain write or external modification.
+                foreach (var kv in Originals)
+                    if (!io.ReadSector(kv.Key).SequenceEqual(kv.Value))
+                        throw new IOException(Lang.En ? "Device data changed. Reconnect and review before saving." :
+                            "设备内容已变化，已停止写入。请重新连接设备并核对配置。");
+                result.BackupDir = backups.Save(Originals);
+                foreach (var job in jobs)
+                {
+                    result.Write(io, job.Key.Sector, job.Value);
+                    Originals[job.Key.Sector] = job.Value;
                     job.Key.Base = job.Value;
                     job.Key.Blank = false;
                 }
                 if (writeDir)
                 {
-                    Dev.WriteSector(0, dirData);
+                    result.Write(io, 0, dirData);
+                    Originals[0] = dirData;
                     DirBase = dirData;
                     DirClean = (byte[])dirData.Clone();
                 }
-                if (Mode != 2 && keep != null) Dev.SetActiveSector(keep.Sector);
-                Active = Dev.GetActiveSector();
-                DpiIndex = Dev.GetDpiIndex();
+                if (mode != 2 && (keep.Sector != active || result.Verified.Contains(active) || writeDir))
+                    io.SetActiveSector(keep.Sector);
+                Active = io.GetActiveSector();
+                DpiIndex = io.GetDpiIndex();
             }
             catch (Exception ex) { result.Error = ex; }
             return result;
